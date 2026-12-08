@@ -3,6 +3,9 @@
 @tailwind utilities;
 
 :root {
+  --font-plus-jakarta: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-inter: 'Inter', system-ui, sans-serif;
+  --font-jetbrains-mono: 'JetBrains Mono', monospace;
   --bg-canvas: #eff8f7;
   --bg-surface: #ffffff;
   --bg-subtle: #d3e8e3;
