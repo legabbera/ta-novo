@@ -1,0 +1,64 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-canvas: #eff8f7;
+  --bg-surface: #ffffff;
+  --bg-subtle: #d3e8e3;
+  --text-primary: #16333b;
+  --text-muted: #6d8286;
+  --accent-primary: #007f91;
+  --accent-secondary: #68b9b5;
+  --status-success: #10b981;
+  --status-warning: #f59e0b;
+  --status-danger: #ef4444;
+}
+
+.dark {
+  --bg-canvas: #0b191e;
+  --bg-surface: #12272e;
+  --bg-subtle: #1b3842;
+  --text-primary: #eff8f7;
+  --text-muted: #8fa8ad;
+  --accent-primary: #00a3ba;
+  --accent-secondary: #68b9b5;
+  --status-success: #34d399;
+  --status-warning: #fbbf24;
+  --status-danger: #f87171;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-inter), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+section[id],
+footer[id] {
+  scroll-margin-top: 84px;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-plus-jakarta), system-ui, sans-serif;
+}
+
+.font-data {
+  font-family: var(--font-jetbrains-mono), monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Textura sutil de gotas/ondas para áreas de marca */
+.bg-water-pattern {
+  background-image:
+    radial-gradient(circle at 20% 20%, rgba(104, 185, 181, 0.22) 0%, transparent 45%),
+    radial-gradient(circle at 80% 75%, rgba(0, 163, 186, 0.28) 0%, transparent 50%),
+    linear-gradient(145deg, #16333b 0%, #007f91 100%);
+}
