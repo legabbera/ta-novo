@@ -6,12 +6,18 @@ export const metadata: Metadata = {
   title: 'Lava a Jato Tá Novo | Estética Automotiva & Gestão Inteligente',
   description:
     'Seu carro com brilho de concessionária. Sem filas, com agendamento inteligente via WhatsApp IA, gestão de pátio por setor e Clube Tá Novo.',
+  icons: {
+    icon: '/favicon.png',
+    shortcut: '/favicon.png',
+    apple: '/favicon.png',
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR" suppressHydrationWarning>
       <head>
+        <link rel="icon" type="image/png" href="/favicon.png" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link

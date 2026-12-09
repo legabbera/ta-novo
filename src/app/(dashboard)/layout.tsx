@@ -33,14 +33,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* Sidebar Desktop */}
       <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-subtle bg-surface p-5 lg:flex">
         <div>
-          <Link href="/dashboard" className="flex items-center gap-2.5 pb-6">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-primary text-white shadow">
-              <Droplets className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="font-display text-lg font-extrabold leading-none">Tá Novo</div>
-              <div className="text-[11px] font-medium text-text-muted">Gestão de Pátio</div>
-            </div>
+          <Link href="/dashboard" className="flex items-center pb-6">
+            <img
+              src="/logo-cor.png"
+              alt="Lava a Jato Tá Novo"
+              className="block h-10 w-auto object-contain dark:hidden"
+            />
+            <img
+              src="/logo-branca.png"
+              alt="Lava a Jato Tá Novo"
+              className="hidden h-10 w-auto object-contain dark:block"
+            />
           </Link>
 
           <nav className="space-y-1.5">
@@ -92,11 +95,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">
         {/* Top Header */}
         <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-subtle bg-surface/90 px-4 py-3 backdrop-blur-md sm:px-6">
-          <div className="flex items-center gap-2 lg:hidden">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-primary text-white">
-              <Droplets className="h-4 w-4" />
-            </div>
-            <span className="font-display text-base font-extrabold">Tá Novo</span>
+          <div className="flex items-center lg:hidden">
+            <img
+              src="/logo-cor.png"
+              alt="Lava a Jato Tá Novo"
+              className="block h-8 w-auto object-contain dark:hidden"
+            />
+            <img
+              src="/logo-branca.png"
+              alt="Lava a Jato Tá Novo"
+              className="hidden h-8 w-auto object-contain dark:block"
+            />
           </div>
 
           {/* Filtro Temporal Global */}

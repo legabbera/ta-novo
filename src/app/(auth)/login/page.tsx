@@ -29,16 +29,12 @@ export default function LoginPage() {
     <div className="grid min-h-screen lg:grid-cols-2">
       {/* Metade Esquerda (50% Desktop — Brand Showcase) */}
       <div className="bg-water-pattern relative hidden flex-col justify-between p-12 text-white lg:flex">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-md">
-            <Droplets className="h-6 w-6 text-[#68b9b5]" />
-          </div>
-          <div>
-            <div className="font-display text-xl font-extrabold tracking-tight">
-              Lava a Jato Tá Novo
-            </div>
-            <div className="text-xs text-white/75">Estética Automotiva de Precisão</div>
-          </div>
+        <div className="flex items-center">
+          <img
+            src="/logo-branca.png"
+            alt="Lava a Jato Tá Novo"
+            className="h-12 w-auto object-contain"
+          />
         </div>
 
         <div className="max-w-md">
