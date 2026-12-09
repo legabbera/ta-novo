@@ -7,7 +7,52 @@ import {
   ServiceModifier,
   TimeFilter,
   VehicleOrder,
+  Washer,
 } from '@/types/tanovo';
+import { DEFAULT_TENANT } from '@/lib/tenant';
+
+export const INITIAL_WASHERS: Washer[] = [
+  {
+    id: 'wsh-1',
+    tenantId: DEFAULT_TENANT.id,
+    name: 'Marcos Silva',
+    role: 'Lavador Sênior',
+    avatarInitials: 'MS',
+    completedToday: 8,
+    avgMinutesToday: 34,
+    slaPctToday: 96,
+  },
+  {
+    id: 'wsh-2',
+    tenantId: DEFAULT_TENANT.id,
+    name: 'Diego Santos',
+    role: 'Especialista Acabamento',
+    avatarInitials: 'DS',
+    completedToday: 7,
+    avgMinutesToday: 38,
+    slaPctToday: 92,
+  },
+  {
+    id: 'wsh-3',
+    tenantId: DEFAULT_TENANT.id,
+    name: 'Rafael Costa',
+    role: 'Lavador Box 02',
+    avatarInitials: 'RC',
+    completedToday: 5,
+    avgMinutesToday: 44,
+    slaPctToday: 84,
+  },
+  {
+    id: 'wsh-4',
+    tenantId: DEFAULT_TENANT.id,
+    name: 'Lucas Oliveira',
+    role: 'Polimento & Vitrificação',
+    avatarInitials: 'LO',
+    completedToday: 4,
+    avgMinutesToday: 52,
+    slaPctToday: 95,
+  },
+];
 
 export const SECTORS: {
   id: SectorId;
@@ -63,6 +108,12 @@ export const INITIAL_ORDERS: VehicleOrder[] = [
     origin: 'WhatsApp IA',
     scheduledTime: '14:30',
     progress: 15,
+    washerId: 'wsh-3',
+    washerName: 'Rafael Costa',
+    targetMinutes: 25,
+    elapsedSeconds: 0,
+    timerRunning: false,
+    timerStartedAt: null,
   },
   {
     id: 'ord-02',
@@ -79,6 +130,12 @@ export const INITIAL_ORDERS: VehicleOrder[] = [
     origin: 'Balcão',
     scheduledTime: '14:45',
     progress: 10,
+    washerId: 'wsh-1',
+    washerName: 'Marcos Silva',
+    targetMinutes: 45,
+    elapsedSeconds: 0,
+    timerRunning: false,
+    timerStartedAt: null,
   },
   // Setor 2 (Lavagem Externa)
   {
@@ -96,6 +153,12 @@ export const INITIAL_ORDERS: VehicleOrder[] = [
     origin: 'WhatsApp IA',
     scheduledTime: '14:00',
     progress: 48,
+    washerId: 'wsh-1',
+    washerName: 'Marcos Silva',
+    targetMinutes: 25,
+    elapsedSeconds: 860, // 14:20 em andamento (Verde)
+    timerRunning: true,
+    timerStartedAt: null,
   },
   {
     id: 'ord-04',
@@ -112,6 +175,12 @@ export const INITIAL_ORDERS: VehicleOrder[] = [
     origin: 'Balcão',
     scheduledTime: '13:45',
     progress: 55,
+    washerId: 'wsh-3',
+    washerName: 'Rafael Costa',
+    targetMinutes: 50,
+    elapsedSeconds: 2640, // 44:00 (Amarelo - atenção SLA)
+    timerRunning: true,
+    timerStartedAt: null,
   },
   // Setor 3 (Aspiração & Acabamento)
   {
@@ -132,6 +201,12 @@ export const INITIAL_ORDERS: VehicleOrder[] = [
     origin: 'WhatsApp IA',
     scheduledTime: '13:20',
     progress: 82,
+    washerId: 'wsh-2',
+    washerName: 'Diego Santos',
+    targetMinutes: 45,
+    elapsedSeconds: 2050, // 34:10 (Verde)
+    timerRunning: true,
+    timerStartedAt: null,
   },
   {
     id: 'ord-06',
@@ -148,6 +223,12 @@ export const INITIAL_ORDERS: VehicleOrder[] = [
     origin: 'WhatsApp IA',
     scheduledTime: '13:30',
     progress: 78,
+    washerId: 'wsh-2',
+    washerName: 'Diego Santos',
+    targetMinutes: 25,
+    elapsedSeconds: 1680, // 28:00 (Vermelho - +3 min SLA)
+    timerRunning: true,
+    timerStartedAt: null,
   },
   // Setor 4 (Pronto / Retirada)
   {
@@ -333,6 +414,8 @@ export const KPI_BY_PERIOD: Record<TimeFilter, KpiPeriodSnapshot> = {
     aiChats: 34,
     aiConversionPct: 68,
     aiSales: 14,
+    avgWashMin: 38,
+    slaPct: 92,
     chartData: [
       { label: '08h', lavagens: 3, faturamento: 260 },
       { label: '10h', lavagens: 6, faturamento: 540 },
@@ -356,6 +439,8 @@ export const KPI_BY_PERIOD: Record<TimeFilter, KpiPeriodSnapshot> = {
     aiChats: 192,
     aiConversionPct: 64,
     aiSales: 84,
+    avgWashMin: 39,
+    slaPct: 90,
     chartData: [
       { label: 'Seg', lavagens: 18, faturamento: 1620 },
       { label: 'Ter', lavagens: 22, faturamento: 2050 },
@@ -380,6 +465,8 @@ export const KPI_BY_PERIOD: Record<TimeFilter, KpiPeriodSnapshot> = {
     aiChats: 810,
     aiConversionPct: 66,
     aiSales: 348,
+    avgWashMin: 37,
+    slaPct: 93,
     chartData: [
       { label: 'Sem 1', lavagens: 128, faturamento: 12900 },
       { label: 'Sem 2', lavagens: 152, faturamento: 15400 },
@@ -402,6 +489,8 @@ export const KPI_BY_PERIOD: Record<TimeFilter, KpiPeriodSnapshot> = {
     aiChats: 8920,
     aiConversionPct: 65,
     aiSales: 3890,
+    avgWashMin: 38,
+    slaPct: 91,
     chartData: [
       { label: 'T1', lavagens: 1480, faturamento: 148000 },
       { label: 'T2', lavagens: 1690, faturamento: 171500 },

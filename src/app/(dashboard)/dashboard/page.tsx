@@ -1,10 +1,12 @@
 'use client';
 
 import {
+  Award,
   Bot,
   CalendarCheck,
   Car,
   Clock,
+  Timer,
   TrendingUp,
   Users,
 } from 'lucide-react';
@@ -22,9 +24,10 @@ import { KPI_BY_PERIOD, formatBRL } from '@/lib/mock-data';
 import { SectorBoard } from '@/components/patio/sector-board';
 
 export default function DashboardPage() {
-  const { timeFilter, orders } = useTaNovo();
+  const { timeFilter, orders, washers } = useTaNovo();
   const kpi = KPI_BY_PERIOD[timeFilter];
   const liveWaiting = orders.filter((o) => o.sector === 'triagem').length;
+  const activeTimers = orders.filter((o) => o.timerRunning).length;
 
   return (
     <div className="space-y-6">
@@ -40,8 +43,8 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* 5 KPIs Principais */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      {/* 6 KPIs Principais */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         {/* 1. Carros Lavados */}
         <div className="rounded-2xl border border-subtle bg-surface p-4 shadow-sm">
           <div className="flex items-center justify-between">
@@ -134,38 +137,128 @@ export default function DashboardPage() {
             <strong className="font-data text-text-primary">{kpi.aiChats}</strong> atendimentos pela IA
           </p>
         </div>
+
+        {/* 6. Tempo Médio & SLA (Cronômetro) */}
+        <div className="rounded-2xl border border-subtle bg-surface p-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-text-muted">Tempo Médio & SLA</span>
+            <Timer className="h-4 w-4 text-accent-primary" />
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="font-data text-2xl font-extrabold text-text-primary">
+              {kpi.avgWashMin}m
+            </span>
+            <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-300">
+              {kpi.slaPct}% SLA
+            </span>
+          </div>
+          <p className="mt-3 text-xs text-text-muted">
+            <strong className="font-data text-accent-primary">{activeTimers}</strong> cronômetros ativos agora
+          </p>
+        </div>
       </div>
 
-      {/* Gráfico Recharts de Volume & Faturamento */}
-      <div className="rounded-2xl border border-subtle bg-surface p-5 shadow-sm">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h2 className="font-display text-base font-extrabold">
-              Desempenho de Faturamento ({timeFilter})
-            </h2>
-            <p className="text-xs text-text-muted">
-              Evolução consolidada por período selecionado
-            </p>
+      {/* Gráfico Recharts + Produtividade por Lavador */}
+      <div className="grid gap-5 lg:grid-cols-12">
+        <div className="rounded-2xl border border-subtle bg-surface p-5 shadow-sm lg:col-span-7">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2 className="font-display text-base font-extrabold">
+                Desempenho de Faturamento ({timeFilter})
+              </h2>
+              <p className="text-xs text-text-muted">
+                Evolução consolidada por período selecionado
+              </p>
+            </div>
+            <TrendingUp className="h-5 w-5 text-accent-primary" />
           </div>
-          <TrendingUp className="h-5 w-5 text-accent-primary" />
+          <div className="h-56 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={kpi.chartData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(109,130,134,0.2)" />
+                <XAxis dataKey="label" stroke="var(--text-muted)" fontSize={12} />
+                <YAxis stroke="var(--text-muted)" fontSize={12} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--bg-subtle)',
+                    borderRadius: 12,
+                    fontSize: 12,
+                  }}
+                />
+                <Bar dataKey="faturamento" name="Faturamento (R$)" fill="#007f91" radius={[8, 8, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         </div>
-        <div className="h-56 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={kpi.chartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(109,130,134,0.2)" />
-              <XAxis dataKey="label" stroke="var(--text-muted)" fontSize={12} />
-              <YAxis stroke="var(--text-muted)" fontSize={12} />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--bg-subtle)',
-                  borderRadius: 12,
-                  fontSize: 12,
-                }}
-              />
-              <Bar dataKey="faturamento" name="Faturamento (R$)" fill="#007f91" radius={[8, 8, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+
+        {/* Produtividade por Lavador */}
+        <div className="rounded-2xl border border-subtle bg-surface p-5 shadow-sm lg:col-span-5">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2 className="font-display text-base font-extrabold">
+                Produtividade por Lavador
+              </h2>
+              <p className="text-xs text-text-muted">
+                Tempo médio, carros concluídos e pontualidade (SLA)
+              </p>
+            </div>
+            <Award className="h-5 w-5 text-accent-primary" />
+          </div>
+
+          <div className="space-y-2.5">
+            {washers.map((w) => {
+              const activeOrder = orders.find(
+                (o) => o.washerId === w.id && o.timerRunning
+              );
+              return (
+                <div
+                  key={w.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-subtle bg-canvas px-3 py-2.5"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-primary/15 font-display text-xs font-extrabold text-accent-primary">
+                      {w.avatarInitials}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-extrabold text-text-primary">
+                        {w.name}
+                      </div>
+                      <div className="truncate text-[11px] text-text-muted">
+                        {activeOrder ? (
+                          <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                            ● Em serviço: {activeOrder.plate}
+                          </span>
+                        ) : (
+                          <span>○ Livre no pátio</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-3 text-right">
+                    <div>
+                      <div className="font-data text-xs font-extrabold text-text-primary">
+                        {w.completedToday} carros
+                      </div>
+                      <div className="font-data text-[10.5px] text-text-muted">
+                        Média {w.avgMinutesToday}m
+                      </div>
+                    </div>
+                    <span
+                      className={`font-data rounded-lg px-2 py-1 text-[11px] font-extrabold ${
+                        w.slaPctToday >= 90
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      }`}
+                    >
+                      {w.slaPctToday}%
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
 

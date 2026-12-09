@@ -1,8 +1,19 @@
 'use client';
 
-import { ArrowRight, CalendarClock, MessageCircle, ShieldAlert } from 'lucide-react';
+import {
+  ArrowRight,
+  CalendarClock,
+  MessageCircle,
+  Pause,
+  Play,
+  RotateCcw,
+  ShieldAlert,
+  Timer,
+  UserCheck,
+} from 'lucide-react';
 import { SectorId, VehicleOrder } from '@/types/tanovo';
 import { formatBRL } from '@/lib/mock-data';
+import { useTaNovo } from '@/components/providers';
 
 const NEXT_SECTOR: Record<SectorId, SectorId | null> = {
   triagem: 'lavagem',
@@ -18,13 +29,35 @@ const NEXT_LABEL: Record<SectorId, string> = {
   pronto: 'Concluído',
 };
 
+function formatTimer(totalSec: number): string {
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
 interface VehicleCardProps {
   order: VehicleOrder;
   onAdvance?: (id: string, next: SectorId) => void;
 }
 
 export function VehicleCard({ order, onAdvance }: VehicleCardProps) {
+  const { washers, toggleOrderTimer, resetOrderTimer, assignWasher } = useTaNovo();
   const next = NEXT_SECTOR[order.sector];
+
+  const elapsed = order.elapsedSeconds ?? 0;
+  const targetMin = order.targetMinutes ?? 45;
+  const targetSec = targetMin * 60;
+  const pct = targetSec > 0 ? elapsed / targetSec : 0;
+  const isOverdue = elapsed > targetSec;
+  const isWarning = !isOverdue && pct >= 0.8;
+  const overdueMin = Math.max(1, Math.ceil((elapsed - targetSec) / 60));
+
+  const timerStyle = isOverdue
+    ? 'border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-300'
+    : isWarning
+      ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+      : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+
   const waMsg = encodeURIComponent(
     order.sector === 'pronto'
       ? `Olá ${order.customerName}! 🚘✨ Seu ${order.model} (${order.plate}) já está TÁ NOVO e aguardando retirada no Lava a Jato Tá Novo!`
@@ -33,7 +66,7 @@ export function VehicleCard({ order, onAdvance }: VehicleCardProps) {
 
   return (
     <div className="group rounded-2xl border border-subtle bg-surface p-4 shadow-sm transition hover:border-accent-primary/60 hover:shadow-md">
-      {/* Cabeçalho: Placa + Classe + Origem */}
+      {/* Cabeçalho: Placa + Classe + Valor */}
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="flex items-center gap-2">
@@ -59,6 +92,73 @@ export function VehicleCard({ order, onAdvance }: VehicleCardProps) {
         <div className="mt-0.5 flex items-center justify-between gap-2">
           <span>{order.service}</span>
           <span className="font-data text-[11px]">{order.scheduledTime}</span>
+        </div>
+      </div>
+
+      {/* Controle de Tempo & Lavador */}
+      <div className="mt-3 space-y-2 rounded-xl border border-subtle bg-canvas p-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold text-text-muted">
+            <UserCheck className="h-3.5 w-3.5 text-accent-primary" />
+            <select
+              aria-label="Selecionar lavador"
+              value={order.washerId ?? ''}
+              onChange={(e) => assignWasher(order.id, e.target.value)}
+              className="bg-transparent text-[11px] font-bold text-text-primary outline-none cursor-pointer"
+            >
+              <option value="">Sem lavador</option>
+              {washers.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <span className="font-data text-[10px] font-semibold text-text-muted">
+            Meta {targetMin}m
+          </span>
+        </div>
+
+        <div className={`flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 ${timerStyle}`}>
+          <div className="flex items-center gap-1.5">
+            <Timer
+              className={`h-3.5 w-3.5 ${order.timerRunning ? 'animate-pulse' : ''}`}
+            />
+            <span className="font-data text-xs font-extrabold tabular-nums">
+              {formatTimer(elapsed)}
+            </span>
+            {isOverdue && (
+              <span className="rounded bg-red-500/20 px-1 py-0.5 font-data text-[9px] font-extrabold">
+                +{overdueMin}m
+              </span>
+            )}
+          </div>
+
+          {order.sector !== 'pronto' && (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => toggleOrderTimer(order.id)}
+                title={order.timerRunning ? 'Pausar cronômetro' : 'Iniciar cronômetro'}
+                className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-surface/80 text-text-primary transition hover:bg-surface"
+              >
+                {order.timerRunning ? (
+                  <Pause className="h-3 w-3" />
+                ) : (
+                  <Play className="h-3 w-3" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => resetOrderTimer(order.id)}
+                title="Zerar cronômetro"
+                className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-surface/80 text-text-muted transition hover:bg-surface hover:text-text-primary"
+              >
+                <RotateCcw className="h-3 w-3" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

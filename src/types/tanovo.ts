@@ -6,6 +6,28 @@ export type TimeFilter = 'Hoje' | 'Semana' | 'Mês' | 'Ano';
 
 export type CrmStage = 'novo_lead' | 'orcamento' | 'agendado' | 'recorrente';
 
+/** Estrutura Multi-Tenant preparada para SaaS (tanovo.app.br/[slug]) */
+export interface Tenant {
+  id: string;
+  slug: string; // ex: 'tanovo-barra', 'lavajato-premium'
+  name: string;
+  document: string; // CNPJ ou CPF
+  plan: 'starter' | 'pro' | 'enterprise';
+  active: boolean;
+}
+
+/** Lavador / Operador de Pátio para controle de tempo e produtividade */
+export interface Washer {
+  id: string;
+  tenantId: string;
+  name: string;
+  role: string;
+  avatarInitials: string;
+  completedToday: number;
+  avgMinutesToday: number;
+  slaPctToday: number;
+}
+
 export interface PreferenceTag {
   id: string;
   label: string;
@@ -14,6 +36,7 @@ export interface PreferenceTag {
 
 export interface VehicleOrder {
   id: string;
+  tenantId?: string;
   plate: string;
   model: string;
   vehicleClass: VehicleClass;
@@ -27,6 +50,13 @@ export interface VehicleOrder {
   origin: 'WhatsApp IA' | 'Balcão';
   scheduledTime: string;
   progress: number;
+  /** Controle de Tempo / Cronômetro por Lavador */
+  washerId?: string;
+  washerName?: string;
+  targetMinutes?: number; // Meta de tempo do serviço (SLA)
+  elapsedSeconds?: number; // Segundos acumulados antes da última pausa
+  timerRunning?: boolean;
+  timerStartedAt?: number | null; // Timestamp (ms) de quando deu Play
 }
 
 export interface ServiceCatalogItem {
@@ -96,5 +126,7 @@ export interface KpiPeriodSnapshot {
   aiChats: number;
   aiConversionPct: number;
   aiSales: number;
+  avgWashMin: number;
+  slaPct: number;
   chartData: { label: string; lavagens: number; faturamento: number }[];
 }

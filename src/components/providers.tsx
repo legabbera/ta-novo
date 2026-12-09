@@ -1,26 +1,35 @@
 'use client';
 
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import { ThemeProvider } from 'next-themes';
 import {
   CustomerProfile,
   InventoryItem,
   SectorId,
+  Tenant,
   TimeFilter,
   VehicleOrder,
+  Washer,
 } from '@/types/tanovo';
 import {
   INITIAL_CUSTOMERS,
   INITIAL_INVENTORY,
   INITIAL_ORDERS,
+  INITIAL_WASHERS,
 } from '@/lib/mock-data';
+import { DEFAULT_TENANT } from '@/lib/tenant';
 
 interface TaNovoContextValue {
+  tenant: Tenant;
   timeFilter: TimeFilter;
   setTimeFilter: (t: TimeFilter) => void;
   orders: VehicleOrder[];
+  washers: Washer[];
   moveOrder: (orderId: string, nextSector: SectorId) => void;
   addOrder: (order: Omit<VehicleOrder, 'id'>) => void;
+  toggleOrderTimer: (orderId: string) => void;
+  resetOrderTimer: (orderId: string) => void;
+  assignWasher: (orderId: string, washerId: string) => void;
   inventory: InventoryItem[];
   updateInventoryQty: (id: string, delta: number) => void;
   customers: CustomerProfile[];
@@ -34,12 +43,28 @@ interface TaNovoContextValue {
 const TaNovoContext = createContext<TaNovoContextValue | null>(null);
 
 export function Providers({ children }: { children: React.ReactNode }) {
+  const [tenant] = useState<Tenant>(DEFAULT_TENANT);
   const [timeFilter, setTimeFilter] = useState<TimeFilter>('Hoje');
   const [orders, setOrders] = useState<VehicleOrder[]>(INITIAL_ORDERS);
+  const [washers, setWashers] = useState<Washer[]>(INITIAL_WASHERS);
   const [inventory, setInventory] = useState<InventoryItem[]>(INITIAL_INVENTORY);
   const [customers, setCustomers] = useState<CustomerProfile[]>(INITIAL_CUSTOMERS);
   const [aiEnabled, setAiEnabled] = useState<boolean>(true);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Tick de 1 segundo para atualizar os cronômetros ativos no pátio
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.timerRunning
+            ? { ...o, elapsedSeconds: (o.elapsedSeconds ?? 0) + 1 }
+            : o
+        )
+      );
+    }, 1000);
+    return () => clearInterval(interval);
+  }, []);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -59,19 +84,109 @@ export function Providers({ children }: { children: React.ReactNode }) {
       prev.map((o) => {
         if (o.id !== orderId) return o;
         if (nextSector === 'pronto') {
+          // Para o cronômetro automaticamente e atualiza a produtividade do lavador
+          if (o.washerId) {
+            const finalMin = Math.max(1, Math.round((o.elapsedSeconds ?? 1800) / 60));
+            const target = o.targetMinutes ?? 45;
+            const onTime = finalMin <= target;
+            setWashers((ws) =>
+              ws.map((w) => {
+                if (w.id !== o.washerId) return w;
+                const nextCount = w.completedToday + 1;
+                const nextAvg = Math.round(
+                  (w.avgMinutesToday * w.completedToday + finalMin) / nextCount
+                );
+                const nextSla = Math.round(
+                  (w.slaPctToday * w.completedToday + (onTime ? 100 : 0)) / nextCount
+                );
+                return {
+                  ...w,
+                  completedToday: nextCount,
+                  avgMinutesToday: nextAvg,
+                  slaPctToday: nextSla,
+                };
+              })
+            );
+          }
           showToast(
-            `✅ ${o.model} (${o.plate}) movido para PRONTO! Mensagem WhatsApp IA disparada para ${o.customerName}.`
+            `✅ ${o.model} (${o.plate}) PRONTO! Cronômetro encerrado e WhatsApp IA disparado para ${o.customerName}.`
           );
-        } else {
-          showToast(`🚘 ${o.model} (${o.plate}) avançou de setor!`);
+          return {
+            ...o,
+            sector: nextSector,
+            progress: progressMap[nextSector],
+            timerRunning: false,
+          };
         }
+
+        if (nextSector === 'lavagem') {
+          showToast(
+            `⏱️ ${o.model} (${o.plate}) entrou no Box de Lavagem — cronômetro iniciado!`
+          );
+          return {
+            ...o,
+            sector: nextSector,
+            progress: progressMap[nextSector],
+            timerRunning: true,
+          };
+        }
+
+        showToast(`🚘 ${o.model} (${o.plate}) avançou de setor!`);
         return { ...o, sector: nextSector, progress: progressMap[nextSector] };
       })
     );
   };
 
+  const toggleOrderTimer = (orderId: string) => {
+    setOrders((prev) =>
+      prev.map((o) => {
+        if (o.id !== orderId) return o;
+        const nextRunning = !o.timerRunning;
+        showToast(
+          nextRunning
+            ? `▶ Cronômetro iniciado: ${o.model} (${o.plate})`
+            : `⏸ Cronômetro pausado: ${o.model} (${o.plate})`
+        );
+        return { ...o, timerRunning: nextRunning };
+      })
+    );
+  };
+
+  const resetOrderTimer = (orderId: string) => {
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.id === orderId ? { ...o, elapsedSeconds: 0, timerRunning: false } : o
+      )
+    );
+  };
+
+  const assignWasher = (orderId: string, washerId: string) => {
+    const found = washers.find((w) => w.id === washerId);
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.id === orderId
+          ? {
+              ...o,
+              washerId: found?.id,
+              washerName: found?.name,
+            }
+          : o
+      )
+    );
+    if (found) {
+      showToast(`👤 Lavador ${found.name} atribuído ao veículo.`);
+    }
+  };
+
   const addOrder = (order: Omit<VehicleOrder, 'id'>) => {
-    const novo: VehicleOrder = { ...order, id: `ord-${Date.now()}` };
+    const novo: VehicleOrder = {
+      ...order,
+      id: `ord-${Date.now()}`,
+      tenantId: tenant.id,
+      targetMinutes: order.targetMinutes ?? 45,
+      elapsedSeconds: order.elapsedSeconds ?? 0,
+      timerRunning: order.timerRunning ?? false,
+    };
     setOrders((prev) => [novo, ...prev]);
     showToast(`🎉 Novo agendamento: ${novo.model} (${novo.plate}) adicionado ao Pátio!`);
   };
@@ -100,14 +215,24 @@ export function Providers({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} storageKey="tanovo-theme">
+    <ThemeProvider
+      attribute="class"
+      defaultTheme="light"
+      enableSystem={false}
+      storageKey="tanovo-theme"
+    >
       <TaNovoContext.Provider
         value={{
+          tenant,
           timeFilter,
           setTimeFilter,
           orders,
+          washers,
           moveOrder,
           addOrder,
+          toggleOrderTimer,
+          resetOrderTimer,
+          assignWasher,
           inventory,
           updateInventoryQty,
           customers,
