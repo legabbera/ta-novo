@@ -109,7 +109,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
             );
           }
           showToast(
-            `✅ ${o.model} (${o.plate}) PRONTO! Cronômetro encerrado e WhatsApp IA disparado para ${o.customerName}.`
+            `✅ ${o.model} (${o.plate}) PRONTO! Cronômetro encerrado e WhatsApp disparado para ${o.customerName}.`
           );
           return {
             ...o,

@@ -25,14 +25,29 @@ import {
 import { useTaNovo } from '@/components/providers';
 import { KPI_BY_PERIOD, formatBRL } from '@/lib/mock-data';
 import { SectorBoard } from '@/components/patio/sector-board';
-import { VehicleClass } from '@/types/tanovo';
+import { SectorId, VehicleClass } from '@/types/tanovo';
 
-const SERVICE_PRESETS: Record<string, number> = {
-  'Lavagem Completa': 75,
-  'Lavagem Simples': 50,
-  'Só Aspiração': 35,
-  'Higienização Interna': 180,
-  'Polimento Técnico': 350,
+const SERVICE_PRESETS: Record<string, { prices: Record<VehicleClass, number>; durationMin: number }> = {
+  'Lavagem Completa': {
+    prices: { Hatch: 65, Sedan: 75, SUV: 95, Pickup: 110 },
+    durationMin: 45,
+  },
+  'Lavagem Simples': {
+    prices: { Hatch: 45, Sedan: 50, SUV: 65, Pickup: 75 },
+    durationMin: 30,
+  },
+  'Só Aspiração': {
+    prices: { Hatch: 35, Sedan: 40, SUV: 50, Pickup: 55 },
+    durationMin: 20,
+  },
+  'Higienização Interna': {
+    prices: { Hatch: 160, Sedan: 180, SUV: 220, Pickup: 250 },
+    durationMin: 90,
+  },
+  'Polimento Técnico': {
+    prices: { Hatch: 300, Sedan: 350, SUV: 420, Pickup: 480 },
+    durationMin: 120,
+  },
 };
 
 export default function DashboardPage() {
@@ -49,6 +64,9 @@ export default function DashboardPage() {
   const [customerPhone, setCustomerPhone] = useState('');
   const [service, setService] = useState('Lavagem Completa');
   const [price, setPrice] = useState('75');
+  const [targetMinutes, setTargetMinutes] = useState('45');
+  const [washerId, setWasherId] = useState('');
+  const [initialSector, setInitialSector] = useState<SectorId>('triagem');
   const [noSilicone, setNoSilicone] = useState(false);
   const [uvFosco, setUvFosco] = useState(false);
   const [ceraLiquida, setCeraLiquida] = useState(false);
@@ -71,7 +89,10 @@ export default function DashboardPage() {
       tags.push({ id: 'cera', label: '💧 Cera Líquida' });
     }
 
+    const selectedWasher = washers.find((w) => w.id === washerId);
+    const startTimerNow = initialSector === 'lavagem';
     const now = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
     addOrder({
       plate: plate.trim().toUpperCase(),
       model: model.trim(),
@@ -80,18 +101,26 @@ export default function DashboardPage() {
       customerPhone: customerPhone.replace(/\D/g, '') || '5521999990000',
       service,
       price: Number(price.replace(',', '.')) || 75,
-      sector: 'triagem',
+      sector: initialSector,
       tags,
       validityLabel: 'Entrada Balcão',
       origin: 'Balcão',
       scheduledTime: now,
-      progress: 10,
+      progress: initialSector === 'lavagem' ? 50 : 10,
+      washerId: selectedWasher?.id,
+      washerName: selectedWasher?.name,
+      targetMinutes: Number(targetMinutes) || 45,
+      elapsedSeconds: 0,
+      timerRunning: startTimerNow,
+      timerStartedAt: startTimerNow ? Date.now() : null,
     });
 
     setPlate('');
     setModel('');
     setCustomerName('');
     setCustomerPhone('');
+    setWasherId('');
+    setInitialSector('triagem');
     setNoSilicone(false);
     setUvFosco(false);
     setCeraLiquida(false);
@@ -357,12 +386,12 @@ export default function DashboardPage() {
       {/* Modal: Nova Entrada de Carro */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl border border-subtle bg-surface p-6 shadow-2xl">
+          <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-subtle bg-surface p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-subtle pb-3">
               <div>
                 <h2 className="font-display text-lg font-extrabold">🚘 Nova Entrada de Carro</h2>
                 <p className="text-xs text-text-muted">
-                  O veículo entra imediatamente no Setor 1 (Triagem / Fila).
+                  Cadastre o veículo, defina o lavador responsável e escolha se entra na fila ou direto na lavagem.
                 </p>
               </div>
               <button
@@ -374,132 +403,208 @@ export default function DashboardPage() {
               </button>
             </div>
 
-            <form onSubmit={handleNewCarSubmit} className="mt-4 space-y-3.5">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-text-muted">Placa *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ex: ABC-1D23"
-                    value={plate}
-                    onChange={(e) => setPlate(e.target.value)}
-                    className="w-full rounded-xl border border-subtle bg-canvas px-3 py-2 font-data text-sm uppercase text-text-primary outline-none focus:border-accent-primary"
-                  />
+            <form onSubmit={handleNewCarSubmit} className="mt-4 space-y-4">
+              {/* Etapa 1: Veículo e Serviço */}
+              <div className="space-y-3 rounded-xl border border-subtle bg-canvas/50 p-3.5">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-accent-primary">
+                  1. Veículo &amp; Serviço
                 </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-text-muted">Modelo *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ex: Honda Civic"
-                    value={model}
-                    onChange={(e) => setModel(e.target.value)}
-                    className="w-full rounded-xl border border-subtle bg-canvas px-3 py-2 text-sm text-text-primary outline-none focus:border-accent-primary"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-text-muted">Porte</label>
-                  <select
-                    value={vehicleClass}
-                    onChange={(e) => setVehicleClass(e.target.value as VehicleClass)}
-                    className="w-full rounded-xl border border-subtle bg-canvas px-3 py-2 text-sm text-text-primary outline-none focus:border-accent-primary"
-                  >
-                    <option value="Hatch">Hatch</option>
-                    <option value="Sedan">Sedan</option>
-                    <option value="SUV">SUV</option>
-                    <option value="Pickup">Pickup</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-text-muted">Valor (R$)</label>
-                  <input
-                    type="text"
-                    value={price}
-                    onChange={(e) => setPrice(e.target.value)}
-                    className="w-full rounded-xl border border-subtle bg-canvas px-3 py-2 font-data text-sm text-text-primary outline-none focus:border-accent-primary"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-bold text-text-muted">Serviço</label>
-                <select
-                  value={service}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setService(val);
-                    if (SERVICE_PRESETS[val]) setPrice(String(SERVICE_PRESETS[val]));
-                  }}
-                  className="w-full rounded-xl border border-subtle bg-canvas px-3 py-2 text-sm text-text-primary outline-none focus:border-accent-primary"
-                >
-                  {Object.keys(SERVICE_PRESETS).map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-text-muted">Nome do Cliente</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: Carlos Silva"
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    className="w-full rounded-xl border border-subtle bg-canvas px-3 py-2 text-sm text-text-primary outline-none focus:border-accent-primary"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-text-muted">WhatsApp</label>
-                  <input
-                    type="text"
-                    placeholder="(21) 99999-0000"
-                    value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
-                    className="w-full rounded-xl border border-subtle bg-canvas px-3 py-2 text-sm text-text-primary outline-none focus:border-accent-primary"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-text-muted">
-                  Alertas & Preferências
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-xs font-bold text-red-600 dark:text-red-300">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-text-muted">Placa *</label>
                     <input
-                      type="checkbox"
-                      checked={noSilicone}
-                      onChange={(e) => setNoSilicone(e.target.checked)}
+                      type="text"
+                      required
+                      placeholder="Ex: ABC-1D23"
+                      value={plate}
+                      onChange={(e) => setPlate(e.target.value)}
+                      className="w-full rounded-xl border border-subtle bg-surface px-3 py-2 font-data text-sm uppercase text-text-primary outline-none focus:border-accent-primary"
                     />
-                    🚫 SEM SILICONE NO PAINEL
-                  </label>
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-subtle bg-canvas px-2.5 py-1.5 text-xs font-bold text-text-primary">
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-text-muted">Modelo *</label>
                     <input
-                      type="checkbox"
-                      checked={uvFosco}
-                      onChange={(e) => setUvFosco(e.target.checked)}
+                      type="text"
+                      required
+                      placeholder="Ex: Honda Civic"
+                      value={model}
+                      onChange={(e) => setModel(e.target.value)}
+                      className="w-full rounded-xl border border-subtle bg-surface px-3 py-2 text-sm text-text-primary outline-none focus:border-accent-primary"
                     />
-                    ✨ Proteção UV Fosca
-                  </label>
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-subtle bg-canvas px-2.5 py-1.5 text-xs font-bold text-text-primary">
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-text-muted">Porte</label>
+                    <select
+                      value={vehicleClass}
+                      onChange={(e) => {
+                        const nextClass = e.target.value as VehicleClass;
+                        setVehicleClass(nextClass);
+                        const preset = SERVICE_PRESETS[service];
+                        if (preset) setPrice(String(preset.prices[nextClass]));
+                      }}
+                      className="w-full rounded-xl border border-subtle bg-surface px-3 py-2 text-sm text-text-primary outline-none focus:border-accent-primary"
+                    >
+                      <option value="Hatch">Hatch</option>
+                      <option value="Sedan">Sedan</option>
+                      <option value="SUV">SUV</option>
+                      <option value="Pickup">Pickup</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-text-muted">Serviço</label>
+                    <select
+                      value={service}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setService(val);
+                        const preset = SERVICE_PRESETS[val];
+                        if (preset) {
+                          setPrice(String(preset.prices[vehicleClass]));
+                          setTargetMinutes(String(preset.durationMin));
+                        }
+                      }}
+                      className="w-full rounded-xl border border-subtle bg-surface px-3 py-2 text-sm text-text-primary outline-none focus:border-accent-primary"
+                    >
+                      {Object.keys(SERVICE_PRESETS).map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-text-muted">Valor (R$)</label>
                     <input
-                      type="checkbox"
-                      checked={ceraLiquida}
-                      onChange={(e) => setCeraLiquida(e.target.checked)}
+                      type="text"
+                      value={price}
+                      onChange={(e) => setPrice(e.target.value)}
+                      className="w-full rounded-xl border border-subtle bg-surface px-3 py-2 font-data text-sm text-text-primary outline-none focus:border-accent-primary"
                     />
-                    💧 Cera Líquida
-                  </label>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-text-muted">Meta de Tempo (min)</label>
+                    <input
+                      type="number"
+                      min={10}
+                      max={240}
+                      value={targetMinutes}
+                      onChange={(e) => setTargetMinutes(e.target.value)}
+                      className="w-full rounded-xl border border-subtle bg-surface px-3 py-2 font-data text-sm text-text-primary outline-none focus:border-accent-primary"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              {/* Etapa 2: Lavador Responsável & Setor */}
+              <div className="space-y-3 rounded-xl border border-subtle bg-canvas/50 p-3.5">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-accent-primary">
+                  2. Lavador Responsável &amp; Início
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-text-muted">
+                      Lavador Responsável
+                    </label>
+                    <select
+                      value={washerId}
+                      onChange={(e) => setWasherId(e.target.value)}
+                      className="w-full rounded-xl border border-subtle bg-surface px-3 py-2 text-sm text-text-primary outline-none focus:border-accent-primary"
+                    >
+                      <option value="">Definir depois na fila</option>
+                      {washers.map((w) => {
+                        const busy = orders.find((o) => o.washerId === w.id && o.timerRunning);
+                        return (
+                          <option key={w.id} value={w.id}>
+                            {w.name} {busy ? `(Em serviço: ${busy.plate})` : '(Livre)'}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-text-muted">
+                      Entrar em qual setor?
+                    </label>
+                    <select
+                      value={initialSector}
+                      onChange={(e) => setInitialSector(e.target.value as SectorId)}
+                      className="w-full rounded-xl border border-subtle bg-surface px-3 py-2 text-sm text-text-primary outline-none focus:border-accent-primary"
+                    >
+                      <option value="triagem">1. Triagem / Fila (Aguardando)</option>
+                      <option value="lavagem">2. Lavagem (Iniciar cronômetro já)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Etapa 3: Cliente & Alertas */}
+              <div className="space-y-3 rounded-xl border border-subtle bg-canvas/50 p-3.5">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-accent-primary">
+                  3. Cliente &amp; Preferências
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-text-muted">Nome do Cliente</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Carlos Silva"
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      className="w-full rounded-xl border border-subtle bg-surface px-3 py-2 text-sm text-text-primary outline-none focus:border-accent-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-text-muted">WhatsApp</label>
+                    <input
+                      type="text"
+                      placeholder="(21) 99999-0000"
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      className="w-full rounded-xl border border-subtle bg-surface px-3 py-2 text-sm text-text-primary outline-none focus:border-accent-primary"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold text-text-muted">
+                    Alertas &amp; Preferências
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-xs font-bold text-red-600 dark:text-red-300">
+                      <input
+                        type="checkbox"
+                        checked={noSilicone}
+                        onChange={(e) => setNoSilicone(e.target.checked)}
+                      />
+                      🚫 SEM SILICONE NO PAINEL
+                    </label>
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-subtle bg-surface px-2.5 py-1.5 text-xs font-bold text-text-primary">
+                      <input
+                        type="checkbox"
+                        checked={uvFosco}
+                        onChange={(e) => setUvFosco(e.target.checked)}
+                      />
+                      ✨ Proteção UV Fosca
+                    </label>
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-subtle bg-surface px-2.5 py-1.5 text-xs font-bold text-text-primary">
+                      <input
+                        type="checkbox"
+                        checked={ceraLiquida}
+                        onChange={(e) => setCeraLiquida(e.target.checked)}
+                      />
+                      💧 Cera Líquida
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
@@ -511,7 +616,9 @@ export default function DashboardPage() {
                   type="submit"
                   className="rounded-xl bg-accent-primary px-5 py-2 text-xs font-extrabold text-white shadow-md shadow-accent-primary/25 transition hover:opacity-95"
                 >
-                  Registrar Entrada no Pátio
+                  {initialSector === 'lavagem'
+                    ? 'Registrar & Iniciar Lavagem'
+                    : 'Registrar na Fila (Triagem)'}
                 </button>
               </div>
             </form>
