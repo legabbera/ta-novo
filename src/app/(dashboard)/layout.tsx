@@ -19,7 +19,7 @@ const NAV_ITEMS = [
   { href: '/dashboard', label: 'Pátio & KPIs', icon: LayoutDashboard },
   { href: '/servicos', label: 'Serviços & Estoque', icon: Wrench },
   { href: '/crm', label: 'CRM & Fidelidade', icon: Users },
-  { href: '/whatsapp-ia', label: 'WhatsApp & IA', icon: Bot },
+  { href: '/whatsapp-ia', label: 'WhatsApp', icon: Bot },
 ];
 
 const FILTERS: TimeFilter[] = ['Hoje', 'Semana', 'Mês', 'Ano'];
@@ -129,7 +129,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <div className="flex items-center gap-2.5">
             <span className="hidden items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300 sm:inline-flex">
               <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
-              IA WhatsApp {aiEnabled ? 'Ativa' : 'Pausada'}
+              WhatsApp {aiEnabled ? 'Ativo' : 'Pausado'}
             </span>
             <ThemeToggle />
           </div>

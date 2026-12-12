@@ -13,7 +13,7 @@ interface SimMessage {
 const INITIAL_CHAT: SimMessage[] = [
   {
     sender: 'ia',
-    text: 'Olá! 👋 Sou a IA do *Lava a Jato Tá Novo*. Como posso deixar seu carro brilhando hoje? Você pode pedir preços, escolher "só aspiração" ou "lavagem completa sem silicone"!',
+    text: 'Olá! 👋 Sou o atendimento do *Lava a Jato Tá Novo*. Como posso deixar seu carro brilhando hoje? Você pode pedir preços, escolher "só aspiração" ou "lavagem completa sem silicone"!',
     time: '14:10',
   },
 ];
@@ -43,13 +43,13 @@ export default function WhatsappIaPage() {
         plate: 'WPP-8A21',
         model: 'Fiat Argo',
         vehicleClass: 'Hatch',
-        customerName: 'Cliente WhatsApp IA',
+        customerName: 'Cliente WhatsApp',
         customerPhone: '5521999887766',
         service: 'Só Aspiração',
         price: 35,
         sector: 'triagem',
         tags: [{ id: 'no-silicone', label: '🚫 SEM SILICONE NO PAINEL', critical: true }],
-        validityLabel: 'Agendado via WhatsApp IA',
+        validityLabel: 'Agendado via WhatsApp',
         origin: 'WhatsApp IA',
         scheduledTime: '15:30',
         progress: 10,
@@ -61,7 +61,7 @@ export default function WhatsappIaPage() {
         plate: 'IAX-9F02',
         model: 'Jeep Renegade',
         vehicleClass: 'SUV',
-        customerName: 'Lead WhatsApp IA',
+        customerName: 'Lead WhatsApp',
         customerPhone: '5521998776655',
         service: 'Lavagem Completa',
         price: 95,
@@ -70,7 +70,7 @@ export default function WhatsappIaPage() {
           { id: 'no-silicone', label: '🚫 SEM SILICONE NO PAINEL', critical: true },
           { id: 'uv-fosco', label: '✨ Proteção UV Fosca' },
         ],
-        validityLabel: 'Agendado via WhatsApp IA',
+        validityLabel: 'Agendado via WhatsApp',
         origin: 'WhatsApp IA',
         scheduledTime: '16:00',
         progress: 10,
@@ -85,7 +85,7 @@ export default function WhatsappIaPage() {
     <div className="space-y-6">
       <div>
         <h1 className="font-display text-2xl font-extrabold sm:text-3xl">
-          WhatsApp & Atendimento Inteligente por IA
+          WhatsApp & Atendimento
         </h1>
         <p className="text-sm text-text-muted">
           Gerencie a instância do bot, teste agendamentos ao vivo direto no Pátio e configure avisos automáticos de carro pronto.
@@ -113,7 +113,7 @@ export default function WhatsappIaPage() {
                 type="button"
                 onClick={() => {
                   setAiEnabled(!aiEnabled);
-                  showToast(!aiEnabled ? '🤖 IA WhatsApp ativada!' : '⏸️ IA WhatsApp pausada.');
+                  showToast(!aiEnabled ? '💬 WhatsApp ativado!' : '⏸️ WhatsApp pausado.');
                 }}
                 className={`rounded-xl px-4 py-2 text-xs font-extrabold transition ${
                   aiEnabled
@@ -121,7 +121,7 @@ export default function WhatsappIaPage() {
                     : 'border border-subtle bg-canvas text-text-muted'
                 }`}
               >
-                {aiEnabled ? 'IA Ativa' : 'IA Pausada'}
+                {aiEnabled ? 'Ativo' : 'Pausado'}
               </button>
             </div>
 
@@ -153,7 +153,7 @@ export default function WhatsappIaPage() {
               onClick={() => showToast('✅ Mensagem automática de "Carro Pronto" salva!')}
               className="mt-3 w-full rounded-xl bg-accent-primary py-2.5 text-xs font-bold text-white transition hover:opacity-95"
             >
-              Salvar Regras da IA
+              Salvar Regras
             </button>
           </div>
         </div>
@@ -164,7 +164,7 @@ export default function WhatsappIaPage() {
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-accent-primary" />
               <span className="font-display text-sm font-extrabold">
-                Simulador de Atendimento WhatsApp IA (Ao Vivo)
+                Simulador de Atendimento WhatsApp (Ao Vivo)
               </span>
             </div>
             <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
