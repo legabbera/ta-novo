@@ -1,14 +1,17 @@
 'use client';
 
+import { useState } from 'react';
 import {
   Award,
   Bot,
   CalendarCheck,
   Car,
   Clock,
+  Plus,
   Timer,
   TrendingUp,
   Users,
+  X,
 } from 'lucide-react';
 import {
   Bar,
@@ -22,16 +25,82 @@ import {
 import { useTaNovo } from '@/components/providers';
 import { KPI_BY_PERIOD, formatBRL } from '@/lib/mock-data';
 import { SectorBoard } from '@/components/patio/sector-board';
+import { VehicleClass } from '@/types/tanovo';
+
+const SERVICE_PRESETS: Record<string, number> = {
+  'Lavagem Completa': 75,
+  'Lavagem Simples': 50,
+  'Só Aspiração': 35,
+  'Higienização Interna': 180,
+  'Polimento Técnico': 350,
+};
 
 export default function DashboardPage() {
-  const { timeFilter, orders, washers } = useTaNovo();
+  const { timeFilter, orders, washers, addOrder, showToast } = useTaNovo();
   const kpi = KPI_BY_PERIOD[timeFilter];
   const liveWaiting = orders.filter((o) => o.sector === 'triagem').length;
   const activeTimers = orders.filter((o) => o.timerRunning).length;
 
+  const [modalOpen, setModalOpen] = useState(false);
+  const [plate, setPlate] = useState('');
+  const [model, setModel] = useState('');
+  const [vehicleClass, setVehicleClass] = useState<VehicleClass>('Sedan');
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [service, setService] = useState('Lavagem Completa');
+  const [price, setPrice] = useState('75');
+  const [noSilicone, setNoSilicone] = useState(false);
+  const [uvFosco, setUvFosco] = useState(false);
+  const [ceraLiquida, setCeraLiquida] = useState(false);
+
+  const handleNewCarSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!plate.trim() || !model.trim()) {
+      showToast('⚠️ Informe pelo menos a placa e o modelo do carro.');
+      return;
+    }
+
+    const tags = [];
+    if (noSilicone) {
+      tags.push({ id: 'no-silicone', label: '🚫 SEM SILICONE NO PAINEL', critical: true });
+    }
+    if (uvFosco) {
+      tags.push({ id: 'uv-fosco', label: '✨ Proteção UV Fosca' });
+    }
+    if (ceraLiquida) {
+      tags.push({ id: 'cera', label: '💧 Cera Líquida' });
+    }
+
+    const now = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    addOrder({
+      plate: plate.trim().toUpperCase(),
+      model: model.trim(),
+      vehicleClass,
+      customerName: customerName.trim() || 'Cliente Balcão',
+      customerPhone: customerPhone.replace(/\D/g, '') || '5521999990000',
+      service,
+      price: Number(price.replace(',', '.')) || 75,
+      sector: 'triagem',
+      tags,
+      validityLabel: 'Entrada Balcão',
+      origin: 'Balcão',
+      scheduledTime: now,
+      progress: 10,
+    });
+
+    setPlate('');
+    setModel('');
+    setCustomerName('');
+    setCustomerPhone('');
+    setNoSilicone(false);
+    setUvFosco(false);
+    setCeraLiquida(false);
+    setModalOpen(false);
+  };
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
           <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
             Cockpit Operacional & Pátio Ao Vivo
@@ -41,6 +110,14 @@ export default function DashboardPage() {
             Acompanhe os 4 setores e preferências de acabamento em tempo real.
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setModalOpen(true)}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent-primary px-4 py-2.5 text-sm font-extrabold text-white shadow-md shadow-accent-primary/25 transition hover:opacity-95"
+        >
+          <Plus className="h-4 w-4" /> Nova Entrada de Carro
+        </button>
       </div>
 
       {/* 6 KPIs Principais */}
@@ -98,7 +175,7 @@ export default function DashboardPage() {
           <div className="mt-2 font-data text-2xl font-extrabold">{kpi.scheduled}</div>
           <div className="mt-3 flex items-center gap-2 text-[11px] font-bold">
             <span className="rounded-md bg-accent-primary/15 px-2 py-0.5 text-accent-primary">
-              IA: {kpi.scheduledAi}
+              WhatsApp: {kpi.scheduledAi}
             </span>
             <span className="rounded-md bg-subtle px-2 py-0.5 text-text-primary">
               Balcão: {kpi.scheduledCounter}
@@ -121,10 +198,10 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        {/* 5. Conversão WhatsApp & IA */}
+        {/* 5. Conversão WhatsApp */}
         <div className="rounded-2xl border border-subtle bg-surface p-4 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-text-muted">Conversão WhatsApp IA</span>
+            <span className="text-xs font-bold text-text-muted">Conversão WhatsApp</span>
             <Bot className="h-4 w-4 text-accent-secondary" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
@@ -134,7 +211,7 @@ export default function DashboardPage() {
             <span className="text-xs text-text-muted">({kpi.aiSales} vendas)</span>
           </div>
           <p className="mt-3 text-xs text-text-muted">
-            <strong className="font-data text-text-primary">{kpi.aiChats}</strong> atendimentos pela IA
+            <strong className="font-data text-text-primary">{kpi.aiChats}</strong> atendimentos via WhatsApp
           </p>
         </div>
 
@@ -276,6 +353,171 @@ export default function DashboardPage() {
         </div>
         <SectorBoard />
       </div>
+
+      {/* Modal: Nova Entrada de Carro */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl border border-subtle bg-surface p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-subtle pb-3">
+              <div>
+                <h2 className="font-display text-lg font-extrabold">🚘 Nova Entrada de Carro</h2>
+                <p className="text-xs text-text-muted">
+                  O veículo entra imediatamente no Setor 1 (Triagem / Fila).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="rounded-lg p-1.5 text-text-muted hover:bg-subtle hover:text-text-primary"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleNewCarSubmit} className="mt-4 space-y-3.5">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-text-muted">Placa *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ex: ABC-1D23"
+                    value={plate}
+                    onChange={(e) => setPlate(e.target.value)}
+                    className="w-full rounded-xl border border-subtle bg-canvas px-3 py-2 font-data text-sm uppercase text-text-primary outline-none focus:border-accent-primary"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-text-muted">Modelo *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ex: Honda Civic"
+                    value={model}
+                    onChange={(e) => setModel(e.target.value)}
+                    className="w-full rounded-xl border border-subtle bg-canvas px-3 py-2 text-sm text-text-primary outline-none focus:border-accent-primary"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-text-muted">Porte</label>
+                  <select
+                    value={vehicleClass}
+                    onChange={(e) => setVehicleClass(e.target.value as VehicleClass)}
+                    className="w-full rounded-xl border border-subtle bg-canvas px-3 py-2 text-sm text-text-primary outline-none focus:border-accent-primary"
+                  >
+                    <option value="Hatch">Hatch</option>
+                    <option value="Sedan">Sedan</option>
+                    <option value="SUV">SUV</option>
+                    <option value="Pickup">Pickup</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-text-muted">Valor (R$)</label>
+                  <input
+                    type="text"
+                    value={price}
+                    onChange={(e) => setPrice(e.target.value)}
+                    className="w-full rounded-xl border border-subtle bg-canvas px-3 py-2 font-data text-sm text-text-primary outline-none focus:border-accent-primary"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-text-muted">Serviço</label>
+                <select
+                  value={service}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setService(val);
+                    if (SERVICE_PRESETS[val]) setPrice(String(SERVICE_PRESETS[val]));
+                  }}
+                  className="w-full rounded-xl border border-subtle bg-canvas px-3 py-2 text-sm text-text-primary outline-none focus:border-accent-primary"
+                >
+                  {Object.keys(SERVICE_PRESETS).map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-text-muted">Nome do Cliente</label>
+                  <input
+                    type="text"
+                    placeholder="Ex: Carlos Silva"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    className="w-full rounded-xl border border-subtle bg-canvas px-3 py-2 text-sm text-text-primary outline-none focus:border-accent-primary"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-text-muted">WhatsApp</label>
+                  <input
+                    type="text"
+                    placeholder="(21) 99999-0000"
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    className="w-full rounded-xl border border-subtle bg-canvas px-3 py-2 text-sm text-text-primary outline-none focus:border-accent-primary"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-text-muted">
+                  Alertas & Preferências
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-xs font-bold text-red-600 dark:text-red-300">
+                    <input
+                      type="checkbox"
+                      checked={noSilicone}
+                      onChange={(e) => setNoSilicone(e.target.checked)}
+                    />
+                    🚫 SEM SILICONE NO PAINEL
+                  </label>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-subtle bg-canvas px-2.5 py-1.5 text-xs font-bold text-text-primary">
+                    <input
+                      type="checkbox"
+                      checked={uvFosco}
+                      onChange={(e) => setUvFosco(e.target.checked)}
+                    />
+                    ✨ Proteção UV Fosca
+                  </label>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-subtle bg-canvas px-2.5 py-1.5 text-xs font-bold text-text-primary">
+                    <input
+                      type="checkbox"
+                      checked={ceraLiquida}
+                      onChange={(e) => setCeraLiquida(e.target.checked)}
+                    />
+                    💧 Cera Líquida
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="rounded-xl border border-subtle px-4 py-2 text-xs font-bold text-text-muted hover:text-text-primary"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-accent-primary px-5 py-2 text-xs font-extrabold text-white shadow-md shadow-accent-primary/25 transition hover:opacity-95"
+                >
+                  Registrar Entrada no Pátio
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
