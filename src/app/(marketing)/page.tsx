@@ -490,6 +490,20 @@ export default function LandingPage() {
             </span>
           </div>
         </div>
+
+        <div className="mx-auto mt-10 max-w-7xl border-t border-white/10 px-4 pt-5 text-center sm:px-6">
+          <p className="text-xs text-white/60">
+            Desenvolvido por:{" "}
+            <a
+              href="https://intelligence-ia.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-mono text-white/80 underline-offset-4 transition hover:text-[#68b9b5] hover:underline"
+            >
+              © 2026 intelligencIA. Todos os direitos reservados.
+            </a>
+          </p>
+        </div>
       </footer>
     </div>
   );
