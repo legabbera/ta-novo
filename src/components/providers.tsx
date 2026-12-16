@@ -3,8 +3,11 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { ThemeProvider } from 'next-themes';
 import {
+  CardTerminal,
   CustomerProfile,
   InventoryItem,
+  PaymentTransaction,
+  PixConfig,
   SectorId,
   Tenant,
   TimeFilter,
@@ -18,6 +21,7 @@ import {
   INITIAL_WASHERS,
 } from '@/lib/mock-data';
 import { DEFAULT_TENANT } from '@/lib/tenant';
+import { iniciarEscudoAntiClonagem } from '@/utils/anti-clonagem';
 
 interface TaNovoContextValue {
   tenant: Tenant;
@@ -36,9 +40,97 @@ interface TaNovoContextValue {
   addStamp: (customerId: string) => void;
   aiEnabled: boolean;
   setAiEnabled: (v: boolean) => void;
+  pixConfig: PixConfig;
+  updatePixConfig: (cfg: PixConfig) => void;
+  terminals: CardTerminal[];
+  addTerminal: (terminal: Omit<CardTerminal, 'id' | 'createdAt'>) => void;
+  toggleTerminal: (id: string) => void;
+  deleteTerminal: (id: string) => void;
+  transactions: PaymentTransaction[];
+  addTransaction: (tx: Omit<PaymentTransaction, 'id' | 'createdAt'>) => void;
+  markTransactionPaid: (id: string) => void;
   toastMessage: string | null;
   showToast: (msg: string) => void;
 }
+
+const DEFAULT_PIX_CONFIG: PixConfig = {
+  keyType: 'cnpj',
+  key: '48.123.456/0001-90',
+  merchantName: 'Lava a Jato Ta Novo',
+  merchantCity: 'Rio de Janeiro',
+  gatewayMode: 'estatico',
+  autoConfirmWebhook: true,
+};
+
+const INITIAL_TERMINALS: CardTerminal[] = [
+  {
+    id: 'term-1',
+    name: 'Point Balcão 01',
+    provider: 'Mercado Pago Point',
+    serialNumber: 'MP-8841209',
+    usage: 'balcao',
+    debitFee: 1.99,
+    creditFee: 4.74,
+    installmentFee: 5.31,
+    active: true,
+    createdAt: '2026-12-08T09:00:00',
+  },
+  {
+    id: 'term-2',
+    name: 'Ton Box Pátio',
+    provider: 'Ton / Stone',
+    serialNumber: 'TON-302914',
+    usage: 'box',
+    debitFee: 1.39,
+    creditFee: 3.15,
+    installmentFee: 4.59,
+    active: true,
+    createdAt: '2026-12-08T09:30:00',
+  },
+];
+
+const INITIAL_TRANSACTIONS: PaymentTransaction[] = [
+  {
+    id: 'tx-101',
+    plate: 'BRA2E19',
+    customerName: 'Rafael Mendes',
+    description: 'Lavagem Detalhada + Cera Líquida',
+    method: 'pix',
+    grossAmount: 110,
+    feeAmount: 0,
+    netAmount: 110,
+    status: 'pago',
+    createdAt: '16/12/2026 10:42',
+  },
+  {
+    id: 'tx-102',
+    plate: 'KLM9A44',
+    customerName: 'Juliana Costa',
+    description: 'Higienização Interna Completa',
+    method: 'credito',
+    terminalId: 'term-1',
+    terminalName: 'Point Balcão 01',
+    grossAmount: 240,
+    feeAmount: 11.38,
+    netAmount: 228.62,
+    status: 'pago',
+    createdAt: '16/12/2026 11:15',
+  },
+  {
+    id: 'tx-103',
+    plate: 'RIO4J88',
+    customerName: 'Bruno Almeida',
+    description: 'Lavagem Simples (SUV)',
+    method: 'pix',
+    grossAmount: 85,
+    feeAmount: 0,
+    netAmount: 85,
+    status: 'pendente',
+    createdAt: '16/12/2026 13:20',
+  },
+];
+
+const PAYMENTS_STORAGE_KEY = 'tanovo-payments-v1';
 
 const TaNovoContext = createContext<TaNovoContextValue | null>(null);
 
@@ -50,7 +142,45 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const [inventory, setInventory] = useState<InventoryItem[]>(INITIAL_INVENTORY);
   const [customers, setCustomers] = useState<CustomerProfile[]>(INITIAL_CUSTOMERS);
   const [aiEnabled, setAiEnabled] = useState<boolean>(true);
+  const [pixConfig, setPixConfig] = useState<PixConfig>(DEFAULT_PIX_CONFIG);
+  const [terminals, setTerminals] = useState<CardTerminal[]>(INITIAL_TERMINALS);
+  const [transactions, setTransactions] = useState<PaymentTransaction[]>(INITIAL_TRANSACTIONS);
+  const [paymentsLoaded, setPaymentsLoaded] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Ativa blindagem client-side anti-scraper e anti-clonagem
+  useEffect(() => {
+    iniciarEscudoAntiClonagem();
+  }, []);
+
+  // Carrega dados de pagamentos/maquininhas salvos localmente
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(PAYMENTS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.pixConfig) setPixConfig(parsed.pixConfig);
+        if (Array.isArray(parsed.terminals)) setTerminals(parsed.terminals);
+        if (Array.isArray(parsed.transactions)) setTransactions(parsed.transactions);
+      }
+    } catch {
+      // ignora erro de leitura do localStorage
+    } finally {
+      setPaymentsLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!paymentsLoaded) return;
+    try {
+      window.localStorage.setItem(
+        PAYMENTS_STORAGE_KEY,
+        JSON.stringify({ pixConfig, terminals, transactions })
+      );
+    } catch {
+      // ignora erro de escrita do localStorage
+    }
+  }, [pixConfig, terminals, transactions, paymentsLoaded]);
 
   // Tick de 1 segundo para atualizar os cronômetros ativos no pátio
   useEffect(() => {
@@ -214,6 +344,59 @@ export function Providers({ children }: { children: React.ReactNode }) {
     );
   };
 
+  const updatePixConfig = (cfg: PixConfig) => {
+    setPixConfig(cfg);
+    showToast('✅ Configurações de Pix e Gateway salvas!');
+  };
+
+  const addTerminal = (terminal: Omit<CardTerminal, 'id' | 'createdAt'>) => {
+    const novo: CardTerminal = {
+      ...terminal,
+      id: `term-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+    };
+    setTerminals((prev) => [novo, ...prev]);
+    showToast(`💳 Maquininha "${novo.name}" (${novo.provider}) adicionada!`);
+  };
+
+  const toggleTerminal = (id: string) => {
+    setTerminals((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, active: !t.active } : t))
+    );
+  };
+
+  const deleteTerminal = (id: string) => {
+    setTerminals((prev) => prev.filter((t) => t.id !== id));
+    showToast('🗑️ Maquininha removida.');
+  };
+
+  const addTransaction = (tx: Omit<PaymentTransaction, 'id' | 'createdAt'>) => {
+    const novo: PaymentTransaction = {
+      ...tx,
+      id: `tx-${Date.now()}`,
+      createdAt: new Date().toLocaleString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    };
+    setTransactions((prev) => [novo, ...prev]);
+    showToast(
+      novo.status === 'pago'
+        ? `✅ Recebimento de R$ ${novo.grossAmount.toFixed(2)} registrado!`
+        : `⏳ Cobrança de R$ ${novo.grossAmount.toFixed(2)} gerada (aguardando pagamento).`
+    );
+  };
+
+  const markTransactionPaid = (id: string) => {
+    setTransactions((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, status: 'pago' } : t))
+    );
+    showToast('✅ Pagamento confirmado e conciliado no caixa!');
+  };
+
   return (
     <ThemeProvider
       attribute="class"
@@ -239,6 +422,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
           addStamp,
           aiEnabled,
           setAiEnabled,
+          pixConfig,
+          updatePixConfig,
+          terminals,
+          addTerminal,
+          toggleTerminal,
+          deleteTerminal,
+          transactions,
+          addTransaction,
+          markTransactionPaid,
           toastMessage,
           showToast,
         }}

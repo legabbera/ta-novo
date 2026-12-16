@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Bot,
-  Droplets,
+  CreditCard,
   LayoutDashboard,
   LogOut,
   Users,
@@ -18,6 +18,7 @@ import { TimeFilter } from '@/types/tanovo';
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Pátio & KPIs', icon: LayoutDashboard },
   { href: '/servicos', label: 'Serviços & Estoque', icon: Wrench },
+  { href: '/pagamentos', label: 'Pagamentos', icon: CreditCard },
   { href: '/crm', label: 'CRM & Fidelidade', icon: Users },
   { href: '/whatsapp-ia', label: 'WhatsApp', icon: Bot },
 ];
@@ -139,7 +140,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </div>
 
       {/* Bottom Navigation Mobile */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-subtle bg-surface py-2 lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-subtle bg-surface py-2 lg:hidden">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href;

@@ -130,3 +130,57 @@ export interface KpiPeriodSnapshot {
   slaPct: number;
   chartData: { label: string; lavagens: number; faturamento: number }[];
 }
+
+export type PixKeyType = 'cnpj' | 'cpf' | 'celular' | 'email' | 'aleatoria';
+
+export type PixGatewayMode = 'estatico' | 'mercadopago' | 'asaas' | 'efi';
+
+export interface PixConfig {
+  keyType: PixKeyType;
+  key: string;
+  merchantName: string;
+  merchantCity: string;
+  gatewayMode: PixGatewayMode;
+  autoConfirmWebhook: boolean;
+}
+
+export type CardGatewayProvider =
+  | 'Mercado Pago Point'
+  | 'Ton / Stone'
+  | 'PagBank'
+  | 'InfinitePay'
+  | 'Cielo'
+  | 'SumUp'
+  | 'Getnet';
+
+export interface CardTerminal {
+  id: string;
+  name: string;
+  provider: CardGatewayProvider;
+  serialNumber?: string;
+  usage: 'balcao' | 'box' | 'ambos';
+  debitFee: number;
+  creditFee: number;
+  installmentFee: number;
+  active: boolean;
+  createdAt: string;
+}
+
+export type PaymentMethodType = 'pix' | 'credito' | 'debito' | 'dinheiro';
+
+export interface PaymentTransaction {
+  id: string;
+  orderId?: string;
+  plate?: string;
+  customerName: string;
+  description: string;
+  method: PaymentMethodType;
+  terminalId?: string;
+  terminalName?: string;
+  grossAmount: number;
+  feeAmount: number;
+  netAmount: number;
+  status: 'pago' | 'pendente';
+  createdAt: string;
+  pixPayload?: string;
+}
