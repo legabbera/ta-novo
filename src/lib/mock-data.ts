@@ -114,6 +114,16 @@ export const INITIAL_ORDERS: VehicleOrder[] = [
     elapsedSeconds: 0,
     timerRunning: false,
     timerStartedAt: null,
+    belongings: [
+      {
+        id: 'bel-1',
+        description: 'Óculos de sol Ray-Ban',
+        location: 'Console central',
+        foundBy: 'Rafael Costa',
+        foundAt: '14:35',
+        returned: false,
+      },
+    ],
   },
   {
     id: 'ord-02',

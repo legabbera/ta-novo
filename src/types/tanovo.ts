@@ -34,6 +34,15 @@ export interface PreferenceTag {
   critical?: boolean; // Destaque vermelho/âmbar (ex: SEM SILICONE NO PAINEL)
 }
 
+export interface FoundBelonging {
+  id: string;
+  description: string;
+  location?: string;
+  foundBy?: string;
+  foundAt: string;
+  returned: boolean;
+}
+
 export interface VehicleOrder {
   id: string;
   tenantId?: string;
@@ -57,6 +66,8 @@ export interface VehicleOrder {
   elapsedSeconds?: number; // Segundos acumulados antes da última pausa
   timerRunning?: boolean;
   timerStartedAt?: number | null; // Timestamp (ms) de quando deu Play
+  /** Pertences encontrados pelos lavadores dentro do veículo */
+  belongings?: FoundBelonging[];
 }
 
 export interface ServiceCatalogItem {

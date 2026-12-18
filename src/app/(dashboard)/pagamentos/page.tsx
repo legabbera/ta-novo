@@ -8,12 +8,14 @@ import {
   CreditCard,
   DollarSign,
   Plus,
+  Printer,
   QrCode,
   Send,
   ShieldCheck,
   Smartphone,
   Trash2,
   Wifi,
+  X,
 } from 'lucide-react';
 import { useTaNovo } from '@/components/providers';
 import { formatBRL, generatePixPayload } from '@/lib/pix';
@@ -87,6 +89,13 @@ export default function PagamentosPage() {
   const [pixPlate, setPixPlate] = useState<string>('');
   const [generatedPix, setGeneratedPix] = useState<string>('');
   const [qrFailed, setQrFailed] = useState<boolean>(false);
+
+  // Placa de Impressão A4 Pix (PDF)
+  const [showA4Modal, setShowA4Modal] = useState<boolean>(false);
+  const [a4Title, setA4Title] = useState<string>('PAGUE AQUI COM PIX');
+  const [a4Subtitle, setA4Subtitle] = useState<string>(
+    'Balcão • Box de Lavagem • Estética Automotiva'
+  );
 
   // Formulário Nova Maquininha
   const [showAddTerminal, setShowAddTerminal] = useState(false);
@@ -207,6 +216,36 @@ export default function PagamentosPage() {
     window.open(phone ? `https://wa.me/55${phone}?text=${msg}` : `https://wa.me/?text=${msg}`, '_blank');
   };
 
+  const staticBoardPixPayload = useMemo(() => {
+    if (!pixKey.trim()) return '';
+    return generatePixPayload({
+      key: pixKey,
+      merchantName,
+      merchantCity,
+      txid: 'TANOVOPLACA',
+      description: 'Lava a Jato Ta Novo',
+    });
+  }, [pixKey, merchantName, merchantCity]);
+
+  const handleOpenA4Board = () => {
+    if (!pixKey.trim()) {
+      showToast('⚠️ Preencha sua Chave Pix antes de gerar a placa A4.');
+      return;
+    }
+    setShowA4Modal(true);
+  };
+
+  const handlePrintA4Pdf = () => {
+    document.body.classList.add('printing-pix-a4');
+    const cleanup = () => {
+      document.body.classList.remove('printing-pix-a4');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    window.print();
+    setTimeout(cleanup, 1500);
+  };
+
   const handleAddTerminal = (e: React.FormEvent) => {
     e.preventDefault();
     if (!termName.trim()) {
@@ -274,14 +313,24 @@ export default function PagamentosPage() {
             Configure sua chave Pix, conecte gateways de maquininha e concilie os recebimentos do pátio.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowAddTerminal((prev) => !prev)}
-          className="inline-flex items-center gap-2 rounded-xl bg-accent-primary px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-accent-primary/20 transition hover:opacity-95"
-        >
-          <Plus className="h-4 w-4" />
-          Adicionar Maquininha
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleOpenA4Board}
+            className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-sm font-bold text-emerald-700 transition hover:bg-emerald-500/20 dark:text-emerald-300"
+          >
+            <Printer className="h-4 w-4" />
+            Placa A4 Pix (PDF)
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowAddTerminal((prev) => !prev)}
+            className="inline-flex items-center gap-2 rounded-xl bg-accent-primary px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-accent-primary/20 transition hover:opacity-95"
+          >
+            <Plus className="h-4 w-4" />
+            Adicionar Maquininha
+          </button>
+        </div>
       </div>
 
       {/* KPIs Financeiros */}
@@ -962,6 +1011,145 @@ export default function PagamentosPage() {
           </table>
         </div>
       </section>
+
+      {/* Modal Placa de Impressão A4 (.PDF) com QR Code Pix */}
+      {showA4Modal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-3xl rounded-2xl border border-subtle bg-surface p-5 shadow-2xl">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-extrabold">Placa de Impressão A4 — QR Code Pix (PDF)</h2>
+                <p className="text-xs text-text-muted">
+                  Clique em &ldquo;Imprimir / Salvar PDF&rdquo; e escolha <strong>Salvar como PDF</strong> (formato A4).
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handlePrintA4Pdf}
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-emerald-700"
+                >
+                  <Printer className="h-4 w-4" />
+                  Imprimir / Salvar PDF (A4)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowA4Modal(false)}
+                  className="rounded-xl border border-subtle p-2 text-text-muted hover:text-text-primary"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-text-muted">
+                  Título da Placa
+                </label>
+                <input
+                  type="text"
+                  value={a4Title}
+                  onChange={(e) => setA4Title(e.target.value)}
+                  className="w-full rounded-xl border border-subtle bg-canvas px-3 py-2 text-sm font-bold outline-none focus:border-accent-primary"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-text-muted">
+                  Subtítulo / Local
+                </label>
+                <input
+                  type="text"
+                  value={a4Subtitle}
+                  onChange={(e) => setA4Subtitle(e.target.value)}
+                  className="w-full rounded-xl border border-subtle bg-canvas px-3 py-2 text-sm outline-none focus:border-accent-primary"
+                />
+              </div>
+            </div>
+
+            {/* Folha A4 de Impressão */}
+            <div className="max-h-[68vh] overflow-y-auto rounded-xl border border-subtle bg-zinc-200 p-4 dark:bg-zinc-900">
+              <div
+                id="pix-a4-print-sheet"
+                className="mx-auto flex w-full max-w-[560px] flex-col items-center justify-between rounded-2xl border-4 border-[#007f91] bg-white p-8 text-[#16333b] shadow-xl"
+                style={{ minHeight: '760px' }}
+              >
+                {/* Topo Marca */}
+                <div className="flex w-full flex-col items-center text-center">
+                  <img
+                    src="/logo-cor.png"
+                    alt="Lava a Jato Tá Novo"
+                    className="h-16 w-auto object-contain"
+                  />
+                  <span className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#007f91]/10 px-4 py-1 text-xs font-extrabold tracking-widest text-[#007f91]">
+                    PIX • PAGAMENTO INSTANTÂNEO
+                  </span>
+                  <h3 className="mt-3 text-3xl font-black tracking-tight text-[#16333b]">
+                    {a4Title || 'PAGUE AQUI COM PIX'}
+                  </h3>
+                  <p className="mt-1 text-sm font-semibold text-[#6d8286]">{a4Subtitle}</p>
+                </div>
+
+                {/* QR Code Central */}
+                <div className="my-6 flex flex-col items-center">
+                  <div className="rounded-3xl border-4 border-[#16333b] bg-white p-4 shadow-md">
+                    {staticBoardPixPayload ? (
+                      <img
+                        src={`https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=4&data=${encodeURIComponent(
+                          staticBoardPixPayload
+                        )}`}
+                        alt="QR Code Pix A4"
+                        width={260}
+                        height={260}
+                        className="h-64 w-64"
+                      />
+                    ) : (
+                      <div className="flex h-64 w-64 items-center justify-center text-xs text-zinc-500">
+                        Configure sua chave Pix
+                      </div>
+                    )}
+                  </div>
+                  <p className="mt-3 text-xs font-bold uppercase tracking-wider text-[#007f91]">
+                    Aponte a câmera do app do seu banco
+                  </p>
+                </div>
+
+                {/* Dados da Chave + Passo a Passo */}
+                <div className="w-full space-y-4">
+                  <div className="rounded-2xl border border-[#d3e8e3] bg-[#eff8f7] p-4 text-center">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#6d8286]">
+                      Chave Pix ({keyType.toUpperCase()})
+                    </p>
+                    <p className="font-data mt-1 text-lg font-black text-[#16333b]">{pixKey}</p>
+                    <p className="mt-1 text-xs font-semibold text-[#16333b]">
+                      {merchantName} &bull; {merchantCity}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-bold text-[#16333b]">
+                    <div className="rounded-xl border border-[#d3e8e3] p-2.5">
+                      <span className="block text-base font-black text-[#007f91]">1</span>
+                      Abra o app do seu banco
+                    </div>
+                    <div className="rounded-xl border border-[#d3e8e3] p-2.5">
+                      <span className="block text-base font-black text-[#007f91]">2</span>
+                      Escolha Pix QR Code
+                    </div>
+                    <div className="rounded-xl border border-[#d3e8e3] p-2.5">
+                      <span className="block text-base font-black text-[#007f91]">3</span>
+                      Digite o valor e confirme
+                    </div>
+                  </div>
+
+                  <p className="pt-2 text-center text-[11px] font-semibold text-[#6d8286]">
+                    Lava a Jato Tá Novo &bull; Obrigado pela preferência!
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

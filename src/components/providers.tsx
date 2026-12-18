@@ -5,6 +5,7 @@ import { ThemeProvider } from 'next-themes';
 import {
   CardTerminal,
   CustomerProfile,
+  FoundBelonging,
   InventoryItem,
   PaymentTransaction,
   PixConfig,
@@ -34,6 +35,11 @@ interface TaNovoContextValue {
   toggleOrderTimer: (orderId: string) => void;
   resetOrderTimer: (orderId: string) => void;
   assignWasher: (orderId: string, washerId: string) => void;
+  addBelonging: (
+    orderId: string,
+    item: { description: string; location?: string; foundBy?: string }
+  ) => void;
+  toggleBelongingReturned: (orderId: string, belongingId: string) => void;
   inventory: InventoryItem[];
   updateInventoryQty: (id: string, delta: number) => void;
   customers: CustomerProfile[];
@@ -308,6 +314,42 @@ export function Providers({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const addBelonging = (
+    orderId: string,
+    item: { description: string; location?: string; foundBy?: string }
+  ) => {
+    const desc = item.description.trim();
+    if (!desc) return;
+    const novo: FoundBelonging = {
+      id: `bel-${Date.now()}`,
+      description: desc,
+      location: item.location?.trim() || undefined,
+      foundBy: item.foundBy?.trim() || undefined,
+      foundAt: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+      returned: false,
+    };
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.id === orderId ? { ...o, belongings: [novo, ...(o.belongings ?? [])] } : o
+      )
+    );
+    showToast(`🎒 Pertence registrado no veículo: "${desc}".`);
+  };
+
+  const toggleBelongingReturned = (orderId: string, belongingId: string) => {
+    setOrders((prev) =>
+      prev.map((o) => {
+        if (o.id !== orderId) return o;
+        return {
+          ...o,
+          belongings: (o.belongings ?? []).map((b) =>
+            b.id === belongingId ? { ...b, returned: !b.returned } : b
+          ),
+        };
+      })
+    );
+  };
+
   const addOrder = (order: Omit<VehicleOrder, 'id'>) => {
     const novo: VehicleOrder = {
       ...order,
@@ -416,6 +458,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
           toggleOrderTimer,
           resetOrderTimer,
           assignWasher,
+          addBelonging,
+          toggleBelongingReturned,
           inventory,
           updateInventoryQty,
           customers,

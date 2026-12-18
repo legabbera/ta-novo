@@ -1,11 +1,15 @@
 'use client';
 
+import { useState } from 'react';
 import {
   ArrowRight,
+  Backpack,
   CalendarClock,
+  Check,
   MessageCircle,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   ShieldAlert,
   Timer,
@@ -41,7 +45,17 @@ interface VehicleCardProps {
 }
 
 export function VehicleCard({ order, onAdvance }: VehicleCardProps) {
-  const { washers, toggleOrderTimer, resetOrderTimer, assignWasher } = useTaNovo();
+  const {
+    washers,
+    toggleOrderTimer,
+    resetOrderTimer,
+    assignWasher,
+    addBelonging,
+    toggleBelongingReturned,
+  } = useTaNovo();
+  const [addingBelonging, setAddingBelonging] = useState(false);
+  const [belongingDesc, setBelongingDesc] = useState('');
+  const [belongingLoc, setBelongingLoc] = useState('');
   const next = NEXT_SECTOR[order.sector];
 
   const elapsed = order.elapsedSeconds ?? 0;
@@ -58,10 +72,33 @@ export function VehicleCard({ order, onAdvance }: VehicleCardProps) {
       ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
       : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
 
+  const belongings = order.belongings ?? [];
+  const pendingBelongings = belongings.filter((b) => !b.returned);
+
+  const handleSaveBelonging = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!belongingDesc.trim()) return;
+    addBelonging(order.id, {
+      description: belongingDesc,
+      location: belongingLoc,
+      foundBy: order.washerName || 'Lavador',
+    });
+    setBelongingDesc('');
+    setBelongingLoc('');
+    setAddingBelonging(false);
+  };
+
+  const belongingsNote =
+    pendingBelongings.length > 0
+      ? ` Obs: guardamos com segurança no balcão (${pendingBelongings
+          .map((b) => b.description)
+          .join(', ')}) encontrado(s) no veículo.`
+      : '';
+
   const waMsg = encodeURIComponent(
     order.sector === 'pronto'
-      ? `Olá ${order.customerName}! 🚘✨ Seu ${order.model} (${order.plate}) já está TÁ NOVO e aguardando retirada no Lava a Jato Tá Novo!`
-      : `Olá ${order.customerName}! Aqui é do Lava a Jato Tá Novo sobre o seu ${order.model} (${order.plate}).`
+      ? `Olá ${order.customerName}! 🚘✨ Seu ${order.model} (${order.plate}) já está TÁ NOVO e aguardando retirada no Lava a Jato Tá Novo!${belongingsNote}`
+      : `Olá ${order.customerName}! Aqui é do Lava a Jato Tá Novo sobre o seu ${order.model} (${order.plate}).${belongingsNote}`
   );
 
   return (
@@ -185,6 +222,94 @@ export function VehicleCard({ order, onAdvance }: VehicleCardProps) {
       <div className="mt-3 flex items-center gap-1.5 rounded-lg bg-canvas px-2.5 py-1.5 text-[11px] text-text-muted">
         <CalendarClock className="h-3.5 w-3.5 shrink-0 text-accent-primary" />
         <span className="truncate">{order.validityLabel}</span>
+      </div>
+
+      {/* Pertences encontrados no veículo */}
+      <div className="mt-3 rounded-xl border border-subtle bg-canvas p-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold text-text-primary">
+            <Backpack className="h-3.5 w-3.5 text-amber-500" />
+            <span>Pertences no Veículo</span>
+            {pendingBelongings.length > 0 && (
+              <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 font-data text-[9.5px] font-extrabold text-amber-700 dark:text-amber-300">
+                {pendingBelongings.length} pendente{pendingBelongings.length > 1 ? 's' : ''}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setAddingBelonging((v) => !v)}
+            className="inline-flex items-center gap-0.5 rounded-md border border-subtle bg-surface px-1.5 py-0.5 text-[10px] font-bold text-accent-primary hover:border-accent-primary"
+          >
+            <Plus className="h-3 w-3" />
+            {addingBelonging ? 'Fechar' : 'Registrar'}
+          </button>
+        </div>
+
+        {addingBelonging && (
+          <form onSubmit={handleSaveBelonging} className="mt-2 space-y-1.5">
+            <input
+              type="text"
+              value={belongingDesc}
+              onChange={(e) => setBelongingDesc(e.target.value)}
+              placeholder="Ex: Óculos, carteira, carregador..."
+              className="w-full rounded-lg border border-subtle bg-surface px-2 py-1 text-[11px] outline-none focus:border-accent-primary"
+              required
+            />
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                value={belongingLoc}
+                onChange={(e) => setBelongingLoc(e.target.value)}
+                placeholder="Onde achou? (ex: Banco trás)"
+                className="min-w-0 flex-1 rounded-lg border border-subtle bg-surface px-2 py-1 text-[11px] outline-none focus:border-accent-primary"
+              />
+              <button
+                type="submit"
+                className="rounded-lg bg-accent-primary px-2.5 py-1 text-[10.5px] font-bold text-white"
+              >
+                Salvar
+              </button>
+            </div>
+          </form>
+        )}
+
+        {belongings.length > 0 && (
+          <ul className="mt-2 space-y-1">
+            {belongings.map((item) => (
+              <li
+                key={item.id}
+                className={`flex items-start justify-between gap-2 rounded-lg border px-2 py-1.5 text-[11px] ${
+                  item.returned
+                    ? 'border-emerald-500/20 bg-emerald-500/5 text-text-muted line-through'
+                    : 'border-amber-500/30 bg-amber-500/10 text-text-primary'
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold leading-tight">{item.description}</p>
+                  <p className="text-[10px] text-text-muted">
+                    {item.location ? `${item.location} • ` : ''}
+                    {item.foundBy ? `${item.foundBy} • ` : ''}
+                    {item.foundAt}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => toggleBelongingReturned(order.id, item.id)}
+                  title={item.returned ? 'Marcar como pendente' : 'Marcar como devolvido'}
+                  className={`inline-flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                    item.returned
+                      ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-surface text-text-primary hover:bg-emerald-500/20'
+                  }`}
+                >
+                  <Check className="h-3 w-3" />
+                  {item.returned ? 'Devolvido' : 'Devolver'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       {/* Ações */}

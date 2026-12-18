@@ -65,3 +65,35 @@ h1, h2, h3, h4 {
     radial-gradient(circle at 80% 75%, rgba(0, 163, 186, 0.28) 0%, transparent 50%),
     linear-gradient(145deg, #16333b 0%, #007f91 100%);
 }
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  body.printing-pix-a4 * {
+    visibility: hidden;
+  }
+
+  body.printing-pix-a4 #pix-a4-print-sheet,
+  body.printing-pix-a4 #pix-a4-print-sheet * {
+    visibility: visible;
+  }
+
+  body.printing-pix-a4 #pix-a4-print-sheet {
+    position: fixed;
+    inset: 0;
+    width: 210mm;
+    height: 297mm;
+    margin: 0;
+    padding: 16mm;
+    background: #ffffff !important;
+    color: #16333b !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    z-index: 9999;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
