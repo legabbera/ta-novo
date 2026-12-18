@@ -90,6 +90,7 @@ export interface ServiceModifier {
 export interface InventoryItem {
   id: string;
   name: string;
+  description?: string;
   category: string;
   quantity: number;
   minQuantity: number;

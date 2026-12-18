@@ -3,9 +3,11 @@
 import { useState } from 'react';
 import {
   Award,
+  Backpack,
   Bot,
   CalendarCheck,
   Car,
+  Check,
   Clock,
   Plus,
   Timer,
@@ -51,10 +53,23 @@ const SERVICE_PRESETS: Record<string, { prices: Record<VehicleClass, number>; du
 };
 
 export default function DashboardPage() {
-  const { timeFilter, orders, washers, addOrder, showToast } = useTaNovo();
+  const {
+    timeFilter,
+    orders,
+    washers,
+    addOrder,
+    addBelonging,
+    toggleBelongingReturned,
+    showToast,
+  } = useTaNovo();
   const kpi = KPI_BY_PERIOD[timeFilter];
   const liveWaiting = orders.filter((o) => o.sector === 'triagem').length;
   const activeTimers = orders.filter((o) => o.timerRunning).length;
+
+  // Registro rápido de pertences no painel
+  const [belOrderId, setBelOrderId] = useState(orders[0]?.id ?? '');
+  const [belDesc, setBelDesc] = useState('');
+  const [belLoc, setBelLoc] = useState('');
 
   const [modalOpen, setModalOpen] = useState(false);
   const [plate, setPlate] = useState('');
@@ -382,6 +397,124 @@ export default function DashboardPage() {
         </div>
         <SectorBoard />
       </div>
+
+      {/* Achados & Pertences nos Veículos */}
+      <section className="rounded-2xl border border-subtle bg-surface p-5 shadow-sm">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+              <Backpack className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-display text-lg font-extrabold">
+                Pertences Encontrados nos Veículos
+              </h2>
+              <p className="text-xs text-text-muted">
+                Registre objetos encontrados pelos lavadores e controle a devolução ao cliente.
+              </p>
+            </div>
+          </div>
+          <span className="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-300">
+            {orders.reduce(
+              (acc, o) => acc + (o.belongings ?? []).filter((b) => !b.returned).length,
+              0
+            )}{' '}
+            pendente(s) de devolução
+          </span>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!belOrderId || !belDesc.trim()) return;
+            const targetOrder = orders.find((o) => o.id === belOrderId);
+            addBelonging(belOrderId, {
+              description: belDesc,
+              location: belLoc,
+              foundBy: targetOrder?.washerName || 'Lavador',
+            });
+            setBelDesc('');
+            setBelLoc('');
+          }}
+          className="mb-4 grid grid-cols-1 gap-2.5 rounded-xl border border-subtle bg-canvas p-3.5 sm:grid-cols-4"
+        >
+          <select
+            value={belOrderId}
+            onChange={(e) => setBelOrderId(e.target.value)}
+            className="rounded-xl border border-subtle bg-surface px-3 py-2 text-xs font-bold outline-none focus:border-accent-primary"
+          >
+            {orders.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.plate} • {o.model} ({o.customerName})
+              </option>
+            ))}
+          </select>
+          <input
+            type="text"
+            required
+            value={belDesc}
+            onChange={(e) => setBelDesc(e.target.value)}
+            placeholder="Pertence (ex: Óculos, carteira, chave...)"
+            className="rounded-xl border border-subtle bg-surface px-3 py-2 text-xs outline-none focus:border-accent-primary"
+          />
+          <input
+            type="text"
+            value={belLoc}
+            onChange={(e) => setBelLoc(e.target.value)}
+            placeholder="Local (ex: Banco de trás / Console)"
+            className="rounded-xl border border-subtle bg-surface px-3 py-2 text-xs outline-none focus:border-accent-primary"
+          />
+          <button
+            type="submit"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent-primary px-4 py-2 text-xs font-bold text-white shadow-sm hover:opacity-95"
+          >
+            <Plus className="h-3.5 w-3.5" /> Registrar Pertence
+          </button>
+        </form>
+
+        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+          {orders.flatMap((o) =>
+            (o.belongings ?? []).map((item) => (
+              <div
+                key={item.id}
+                className={`flex items-center justify-between gap-3 rounded-xl border p-3 text-xs ${
+                  item.returned
+                    ? 'border-emerald-500/25 bg-emerald-500/5 text-text-muted'
+                    : 'border-amber-500/35 bg-amber-500/10 text-text-primary'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-data rounded bg-surface px-1.5 py-0.5 text-[10px] font-bold">
+                      {o.plate}
+                    </span>
+                    <span className={`font-bold ${item.returned ? 'line-through' : ''}`}>
+                      {item.description}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-text-muted">
+                    {o.model} ({o.customerName})
+                    {item.location ? ` • ${item.location}` : ''}
+                    {item.foundBy ? ` • Achado por ${item.foundBy}` : ''} ({item.foundAt})
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => toggleBelongingReturned(o.id, item.id)}
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${
+                    item.returned
+                      ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-surface text-text-primary shadow-sm hover:bg-emerald-500/20'
+                  }`}
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  {item.returned ? 'Devolvido' : 'Marcar Devolvido'}
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      </section>
 
       {/* Modal: Nova Entrada de Carro */}
       {modalOpen && (

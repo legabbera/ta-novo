@@ -10,6 +10,8 @@ import {
   PaymentTransaction,
   PixConfig,
   SectorId,
+  ServiceCatalogItem,
+  ServiceModifier,
   Tenant,
   TimeFilter,
   VehicleOrder,
@@ -20,6 +22,8 @@ import {
   INITIAL_INVENTORY,
   INITIAL_ORDERS,
   INITIAL_WASHERS,
+  SERVICE_CATALOG,
+  SERVICE_MODIFIERS,
 } from '@/lib/mock-data';
 import { DEFAULT_TENANT } from '@/lib/tenant';
 import { iniciarEscudoAntiClonagem } from '@/utils/anti-clonagem';
@@ -42,6 +46,14 @@ interface TaNovoContextValue {
   toggleBelongingReturned: (orderId: string, belongingId: string) => void;
   inventory: InventoryItem[];
   updateInventoryQty: (id: string, delta: number) => void;
+  addInventoryItem: (item: Omit<InventoryItem, 'id'>) => void;
+  deleteInventoryItem: (id: string) => void;
+  services: ServiceCatalogItem[];
+  addService: (srv: Omit<ServiceCatalogItem, 'id'>) => void;
+  deleteService: (id: string) => void;
+  modifiers: ServiceModifier[];
+  addModifier: (mod: Omit<ServiceModifier, 'id'>) => void;
+  deleteModifier: (id: string) => void;
   customers: CustomerProfile[];
   addStamp: (customerId: string) => void;
   aiEnabled: boolean;
@@ -137,6 +149,7 @@ const INITIAL_TRANSACTIONS: PaymentTransaction[] = [
 ];
 
 const PAYMENTS_STORAGE_KEY = 'tanovo-payments-v1';
+const CATALOG_STORAGE_KEY = 'tanovo-catalog-v1';
 
 const TaNovoContext = createContext<TaNovoContextValue | null>(null);
 
@@ -146,6 +159,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const [orders, setOrders] = useState<VehicleOrder[]>(INITIAL_ORDERS);
   const [washers, setWashers] = useState<Washer[]>(INITIAL_WASHERS);
   const [inventory, setInventory] = useState<InventoryItem[]>(INITIAL_INVENTORY);
+  const [services, setServices] = useState<ServiceCatalogItem[]>(SERVICE_CATALOG);
+  const [modifiers, setModifiers] = useState<ServiceModifier[]>(SERVICE_MODIFIERS);
+  const [catalogLoaded, setCatalogLoaded] = useState<boolean>(false);
   const [customers, setCustomers] = useState<CustomerProfile[]>(INITIAL_CUSTOMERS);
   const [aiEnabled, setAiEnabled] = useState<boolean>(true);
   const [pixConfig, setPixConfig] = useState<PixConfig>(DEFAULT_PIX_CONFIG);
@@ -187,6 +203,35 @@ export function Providers({ children }: { children: React.ReactNode }) {
       // ignora erro de escrita do localStorage
     }
   }, [pixConfig, terminals, transactions, paymentsLoaded]);
+
+  // Carrega e persiste catálogo de serviços, modificadores e estoque
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(CATALOG_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.services)) setServices(parsed.services);
+        if (Array.isArray(parsed.modifiers)) setModifiers(parsed.modifiers);
+        if (Array.isArray(parsed.inventory)) setInventory(parsed.inventory);
+      }
+    } catch {
+      // ignora erro
+    } finally {
+      setCatalogLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!catalogLoaded) return;
+    try {
+      window.localStorage.setItem(
+        CATALOG_STORAGE_KEY,
+        JSON.stringify({ services, modifiers, inventory })
+      );
+    } catch {
+      // ignora erro
+    }
+  }, [services, modifiers, inventory, catalogLoaded]);
 
   // Tick de 1 segundo para atualizar os cronômetros ativos no pátio
   useEffect(() => {
@@ -371,6 +416,39 @@ export function Providers({ children }: { children: React.ReactNode }) {
     );
   };
 
+  const addInventoryItem = (item: Omit<InventoryItem, 'id'>) => {
+    const novo: InventoryItem = { ...item, id: `inv-${Date.now()}` };
+    setInventory((prev) => [novo, ...prev]);
+    showToast(`📦 Insumo "${novo.name}" adicionado ao estoque!`);
+  };
+
+  const deleteInventoryItem = (id: string) => {
+    setInventory((prev) => prev.filter((i) => i.id !== id));
+    showToast('🗑️ Insumo removido.');
+  };
+
+  const addService = (srv: Omit<ServiceCatalogItem, 'id'>) => {
+    const novo: ServiceCatalogItem = { ...srv, id: `srv-${Date.now()}` };
+    setServices((prev) => [...prev, novo]);
+    showToast(`✨ Serviço "${novo.name}" adicionado à matriz de preços!`);
+  };
+
+  const deleteService = (id: string) => {
+    setServices((prev) => prev.filter((s) => s.id !== id));
+    showToast('🗑️ Serviço removido.');
+  };
+
+  const addModifier = (mod: Omit<ServiceModifier, 'id'>) => {
+    const novo: ServiceModifier = { ...mod, id: `mod-${Date.now()}` };
+    setModifiers((prev) => [...prev, novo]);
+    showToast(`🛡️ Modificador "${novo.name}" adicionado!`);
+  };
+
+  const deleteModifier = (id: string) => {
+    setModifiers((prev) => prev.filter((m) => m.id !== id));
+    showToast('🗑️ Modificador removido.');
+  };
+
   const addStamp = (customerId: string) => {
     setCustomers((prev) =>
       prev.map((c) => {
@@ -462,6 +540,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
           toggleBelongingReturned,
           inventory,
           updateInventoryQty,
+          addInventoryItem,
+          deleteInventoryItem,
+          services,
+          addService,
+          deleteService,
+          modifiers,
+          addModifier,
+          deleteModifier,
           customers,
           addStamp,
           aiEnabled,
